@@ -6,6 +6,7 @@
   "scripts": {
     "build:core": "pnpm --filter @starbiel/frontend-core build",
     "test:behavior": "pnpm build:core && pnpm --filter @starbiel/frontend-core test && pnpm --dir templates/react-ts test && pnpm --dir apps/playground test",
-    "dev:playground": "pnpm --dir apps/playground dev"
+    "dev:playground": "pnpm --dir apps/playground dev",
+    "verify:package": "node scripts/verify-package.mjs"
   }
 }

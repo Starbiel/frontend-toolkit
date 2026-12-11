@@ -5,6 +5,6 @@
   "engines": { "node": "^22.12.0 || >=24" },
   "scripts": {
     "build:core": "pnpm --filter @starbiel/frontend-core build",
-    "test:behavior": "pnpm --filter @starbiel/frontend-core test"
+    "test:behavior": "pnpm build:core && pnpm --filter @starbiel/frontend-core test && pnpm --dir templates/react-ts test"
   }
 }

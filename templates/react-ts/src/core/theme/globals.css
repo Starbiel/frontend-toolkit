@@ -1,0 +1,4 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+@source "../../../node_modules/@starbiel/frontend-core/dist/ui";

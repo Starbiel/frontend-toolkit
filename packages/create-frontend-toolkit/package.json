@@ -1,0 +1,27 @@
+{
+  "name": "@starbiel/create-frontend-toolkit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Gerador de projetos do Frontend Toolkit.",
+  "engines": {
+    "node": "^22.12.0 || >=24"
+  },
+  "bin": {
+    "create-frontend-toolkit": "./src/cli.mjs"
+  },
+  "files": [
+    "src",
+    "dist",
+    "README.md"
+  ],
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "access": "restricted"
+  },
+  "scripts": {
+    "build": "node scripts/prepare-template.mjs",
+    "test": "pnpm build && node --test tests/*.test.mjs",
+    "prepack": "pnpm build"
+  }
+}

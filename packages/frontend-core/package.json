@@ -44,6 +44,6 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "test": "vitest run"
+    "test": "vitest run && tsc -p tsconfig.test.json"
   }
 }

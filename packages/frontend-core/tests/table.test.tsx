@@ -1,6 +1,6 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { useTable } from "../src/ui/index.js";
+import { Table, useTable } from "../src/ui/index.js";
 import type { TableColumnDef } from "../src/ui/index.js";
 
 const records = [
@@ -44,4 +44,28 @@ test("a tabela controlada exibe a página recebida e delega alterações", () =>
   expect(controls.onPageSizeChange).toHaveBeenCalledWith(25);
   expect(controls.onSortChange).toHaveBeenCalledWith({ field: "name", direction: "asc" });
   expect(controls.onFilterChange).toHaveBeenCalledWith("name", "Ana");
+});
+
+test("desmarcar a página atual preserva a seleção na página anterior", () => {
+  const showPage = (page: number) => (
+    <Table.Root
+      columns={columns}
+      data={[records[page - 1]]}
+      enableSelection
+      getRowId={(row) => row.id}
+      serverSide={{ total: 3, page, pageSize: 1, onPageChange: vi.fn(), onPageSizeChange: vi.fn() }}
+    >
+      <Table.Header />
+      <Table.Body<(typeof records)[number]> />
+    </Table.Root>
+  );
+  const { rerender } = render(showPage(1));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Selecionar linha" }));
+  rerender(showPage(2));
+  const all = screen.getByRole("checkbox", { name: "Selecionar todos" });
+  fireEvent.click(all);
+  fireEvent.click(all);
+  expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Selecionar linha" }).checked).toBe(false);
+  rerender(showPage(1));
+  expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Selecionar linha" }).checked).toBe(true);
 });

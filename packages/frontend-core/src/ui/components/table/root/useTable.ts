@@ -8,6 +8,7 @@ import { filterRows } from "../features/filtering/index.js";
 import { paginateRows } from "../features/pagination/index.js";
 import {
   clearSelection,
+  deselectMany,
   selectMany,
   toggleSelection,
 } from "../features/selection/index.js";
@@ -213,6 +214,8 @@ export function useTable<T>(options: UseTableOptions<T>): TableContextValue<T> {
         setSelectedRowIds((current) => toggleSelection(current, id)),
       selectAll: (ids: string[]) =>
         setSelectedRowIds((current) => selectMany(current, ids)),
+      deselectMany: (ids: string[]) =>
+        setSelectedRowIds((current) => deselectMany(current, ids)),
       clearSelection: () => setSelectedRowIds(clearSelection()),
     }),
     [enableSelection, selectedRowIds],

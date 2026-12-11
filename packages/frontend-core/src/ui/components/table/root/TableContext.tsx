@@ -12,6 +12,7 @@ export type SelectionState = {
   isRowSelected: (id: string) => boolean;
   toggleRow: (id: string) => void;
   selectAll: (ids: string[]) => void;
+  deselectMany: (ids: string[]) => void;
   clearSelection: () => void;
 };
 

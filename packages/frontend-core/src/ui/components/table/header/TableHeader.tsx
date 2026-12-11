@@ -36,14 +36,12 @@ export function TableHeader({
 
   const toggleSelectAll = () => {
     if (!selection.enabled) return;
+    const ids = visibleData.map((row, index) => getRowId(row, index));
     if (allSelected) {
-      selection.clearSelection();
-      return;
+      selection.deselectMany(ids);
+    } else {
+      selection.selectAll(ids);
     }
-    const ids = visibleData.map((row: any, index: number) =>
-      getRowId(row, index),
-    );
-    selection.selectAll(ids);
   };
 
   return (

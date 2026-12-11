@@ -1,0 +1,4 @@
+@import "tailwindcss";
+@import "../../../templates/react-ts/src/core/theme/tokens.css";
+
+@source "../../../packages/frontend-core/src/ui";

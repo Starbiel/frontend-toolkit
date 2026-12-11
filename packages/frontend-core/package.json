@@ -1,0 +1,49 @@
+{
+  "name": "@starbiel/frontend-core",
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Componentes React e contextos reutilizáveis de formulário e CRUD.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Starbiel/frontend-toolkit.git",
+    "directory": "packages/frontend-core"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "access": "restricted"
+  },
+  "files": ["dist", "README.md", "CHANGELOG.md"],
+  "exports": {
+    "./ui": { "types": "./dist/ui/index.d.ts", "import": "./dist/ui/index.js" },
+    "./forms": { "types": "./dist/forms/index.d.ts", "import": "./dist/forms/index.js" },
+    "./crud": { "types": "./dist/crud/index.d.ts", "import": "./dist/crud/index.js" }
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "zod": "^4.0.0"
+  },
+  "dependencies": {
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^0.575.0",
+    "tailwind-merge": "^3.5.0"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.0.0",
+    "@testing-library/react": "^16.0.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "jsdom": "^28.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2",
+    "zod": "^4.4.3"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "vitest run"
+  }
+}

@@ -1,0 +1,84 @@
+name: Publicar no GitHub Packages
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-toolkit-publish
+  cancel-in-progress: false
+
+jobs:
+  behavior:
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.ref == 'changeset-release/main' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:behavior
+
+  package:
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.ref == 'changeset-release/main' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm verify:package --pack-destination "$RUNNER_TEMP/verified-pack"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: verified-pack
+          path: ${{ runner.temp }}/verified-pack/*.tgz
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    needs: [behavior, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          registry-url: https://npm.pkg.github.com
+          scope: "@starbiel"
+          package-manager-cache: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: verified-pack
+          path: ${{ runner.temp }}/verified-pack
+      - name: Publicar o tarball verificado
+        run: node scripts/publish-release.mjs "$RUNNER_TEMP"/verified-pack/*.tgz
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_SHA: ${{ github.event.pull_request.merge_commit_sha }}

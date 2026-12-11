@@ -5,8 +5,12 @@
   "engines": { "node": "^22.12.0 || >=24" },
   "scripts": {
     "build:core": "pnpm --filter @starbiel/frontend-core build",
-    "test:behavior": "pnpm build:core && pnpm --filter @starbiel/frontend-core test && pnpm --dir templates/react-ts test && pnpm --dir apps/playground test",
+    "test:behavior": "pnpm build:core && pnpm --filter @starbiel/frontend-core test && pnpm --dir templates/react-ts test && pnpm --dir apps/playground test && node --test scripts/release.test.mjs",
     "dev:playground": "pnpm --dir apps/playground dev",
-    "verify:package": "node scripts/verify-package.mjs"
+    "verify:package": "node scripts/verify-package.mjs",
+    "version:packages": "node scripts/version-packages.mjs"
+  },
+  "devDependencies": {
+    "@changesets/cli": "^2.29.7"
   }
 }

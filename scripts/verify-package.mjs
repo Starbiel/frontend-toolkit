@@ -1,28 +1,16 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { access, cp, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { runPnpm } from "./run-pnpm.mjs";
 
 const workspace = fileURLToPath(new URL("../", import.meta.url));
 const packageDir = join(workspace, "packages", "frontend-core");
 const template = join(workspace, "templates", "react-ts");
 const skippedDirectories = new Set(["node_modules", "dist", "coverage"]);
 const readJson = async (path) => JSON.parse(await readFile(path, "utf8"));
-
-function pnpm(args, cwd = workspace) {
-  const cli = process.env.npm_execpath;
-  assert(cli, "Execute este script usando pnpm verify:package.");
-  const isScript = /\.[cm]?js$/i.test(cli);
-  const result = spawnSync(isScript ? process.execPath : cli, isScript ? [cli, ...args] : args, {
-    cwd,
-    stdio: "inherit",
-  });
-  if (result.error) throw result.error;
-  assert.equal(result.status, 0, `pnpm ${args.join(" ")} falhou.`);
-}
 
 async function verifyPackage() {
   const args = process.argv.slice(2);
@@ -37,8 +25,8 @@ async function verifyPackage() {
     const sourceManifest = await readJson(join(packageDir, "package.json"));
     const tarballName = `${sourceManifest.name.replace("@", "").replace("/", "-")}-${sourceManifest.version}.tgz`;
     const tarball = join(destination, tarballName);
-    pnpm(["build:core"]);
-    pnpm(["pack", "--pack-destination", destination], packageDir);
+    runPnpm(["build:core"], workspace);
+    runPnpm(["pack", "--pack-destination", destination], packageDir);
     await access(tarball);
 
     await cp(template, consumer, {
@@ -77,7 +65,7 @@ export function Smoke() {
 }
 `);
 
-    pnpm(["install", "--no-frozen-lockfile", "--prefer-offline", "--fetch-retries=0"], consumer);
+    runPnpm(["install", "--no-frozen-lockfile", "--prefer-offline", "--fetch-retries=0"], consumer);
     const installedPath = join(consumer, "node_modules", ...sourceManifest.name.split("/"), "package.json");
     const installed = await readJson(installedPath);
     assert.equal(installed.peerDependencies.zod, "^4.0.0");
@@ -98,9 +86,9 @@ export function Smoke() {
       );
     }
 
-    pnpm(["exec", "tsc", "--noEmit", "--skipLibCheck", "false"], consumer);
-    pnpm(["test"], consumer);
-    pnpm(["exec", "vite", "build"], consumer);
+    runPnpm(["exec", "tsc", "--noEmit", "--skipLibCheck", "false"], consumer);
+    runPnpm(["test"], consumer);
+    runPnpm(["exec", "vite", "build"], consumer);
     const assets = join(consumer, "dist", "assets");
     const styles = await Promise.all(
       (await readdir(assets)).filter((name) => name.endsWith(".css"))

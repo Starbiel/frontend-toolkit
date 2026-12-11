@@ -57,3 +57,14 @@ Em `/cadastro`, crie um registro, edite uma linha e use a ação de criar catego
 Os testes de comportamento usam Vitest e React Testing Library. A verificação de distribuição instala o tarball em uma cópia temporária isolada do template e testa tipos, formulário, instância de React e CSS gerado. Use `pnpm --dir templates/react-ts dev` depois de `pnpm build:core` para conferir o template dentro do workspace.
 
 Veja [instalação, tokens e três entradas da biblioteca](packages/frontend-core/README.md).
+
+## Releases
+
+O repositório GitHub do toolkit deve ser privado. Em **Settings → Actions → General**, habilite a criação de PRs pelo GitHub Actions. Ao alterar a API pública, inclua um changeset com o impacto para as aplicações e escolha o incremento SemVer. Uma quebra em `0.x` pede um incremento minor e instruções de migração. A partir de `1.0.0`, uma quebra pede major.
+
+1. Rode `pnpm exec changeset` e registre a alteração junto com seu código. O primeiro changeset já prepara `0.1.0`.
+2. Após as mudanças chegarem à `main`, o Changesets abre ou atualiza o PR de release com a versão, o changelog, a dependência do template e o lockfile.
+3. Mescle o PR para iniciar o release. O GitHub Actions roda os testes de comportamento e instala o tarball em uma cópia isolada do template. Com ambos aprovados, publica o próprio artefato verificado no GitHub Packages e cria a tag e o release.
+4. Na primeira publicação, confira a visibilidade privada e conceda acesso aos colaboradores e aos repositórios consumidores.
+
+Cada aplicação decide quando atualizar. Leia o changelog, ajuste a versão em `package.json` ou use `pnpm up @starbiel/frontend-core --latest`, e valide o build e a feature que usa a biblioteca.

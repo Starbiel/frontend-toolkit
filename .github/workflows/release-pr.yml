@@ -1,6 +1,7 @@
 name: Preparar PR de release
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
 

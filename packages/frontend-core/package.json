@@ -1,6 +1,6 @@
 {
   "name": "@starbiel/frontend-core",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "description": "Componentes React e contextos reutilizáveis de formulário e CRUD.",
   "repository": {
@@ -12,11 +12,24 @@
     "registry": "https://npm.pkg.github.com",
     "access": "restricted"
   },
-  "files": ["dist", "README.md", "CHANGELOG.md"],
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md"
+  ],
   "exports": {
-    "./ui": { "types": "./dist/ui/index.d.ts", "import": "./dist/ui/index.js" },
-    "./forms": { "types": "./dist/forms/index.d.ts", "import": "./dist/forms/index.js" },
-    "./crud": { "types": "./dist/crud/index.d.ts", "import": "./dist/crud/index.js" }
+    "./ui": {
+      "types": "./dist/ui/index.d.ts",
+      "import": "./dist/ui/index.js"
+    },
+    "./forms": {
+      "types": "./dist/forms/index.d.ts",
+      "import": "./dist/forms/index.js"
+    },
+    "./crud": {
+      "types": "./dist/crud/index.d.ts",
+      "import": "./dist/crud/index.js"
+    }
   },
   "peerDependencies": {
     "react": "^19.0.0",

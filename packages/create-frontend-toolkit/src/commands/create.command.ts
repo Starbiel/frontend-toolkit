@@ -3,6 +3,7 @@ import * as p from "@clack/prompts";
 import type { ProjectOptions } from "../types/project.js";
 
 import { loadTemplate } from "../templates/loader.js";
+import { customizeTemplate } from "../templates/customizer.js";
 import { generateProject } from "../generators/project.generator.js";
 
 export async function createCommand(options: ProjectOptions): Promise<void> {
@@ -10,7 +11,9 @@ export async function createCommand(options: ProjectOptions): Promise<void> {
 
   const manifest = await loadTemplate(options.template);
 
-  const result = await generateProject(options, manifest);
+  const customizedManifest = customizeTemplate(manifest, options);
+
+  const result = await generateProject(options, customizedManifest);
 
   p.note(
     [
@@ -18,6 +21,7 @@ export async function createCommand(options: ProjectOptions): Promise<void> {
       `Template: ${manifest.id}`,
       `Directory: ${result.directory}`,
       `Files created: ${result.filesWritten}`,
+      `Example included: ${options.includeExample ? "Yes" : "No"}`,
     ].join("\n"),
     "Generation result",
   );

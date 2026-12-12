@@ -2,6 +2,12 @@ name: Publicar no GitHub Packages
 
 on:
   workflow_dispatch:
+    inputs:
+      release_pr:
+        description: "Merged release pull request number"
+        required: true
+        type: string
+
   pull_request:
     types: [closed]
     branches: [main]
@@ -14,41 +20,108 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  behavior:
+  resolve:
+    name: Resolve release commit
+
     if: >-
+      (github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request' &&
       github.event.pull_request.merged == true &&
       github.event.pull_request.head.ref == 'changeset-release/main' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event.pull_request.head.repo.full_name == github.repository)
+
     runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      pull-requests: read
+
+    outputs:
+      sha: ${{ steps.release.outputs.sha }}
+
+    steps:
+      - name: Validate release pull request
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ inputs.release_pr || github.event.pull_request.number }}
+
+        shell: bash
+
+        run: |
+          set -euo pipefail
+
+          if [[ ! "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]; then
+            echo "Invalid pull request number."
+            exit 1
+          fi
+
+          PR=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")
+
+          SHA=$(echo "$PR" | jq -er \
+            --arg repository "$GITHUB_REPOSITORY" '
+              select(
+                .merged == true and
+                .base.ref == "main" and
+                .head.ref == "changeset-release/main" and
+                ((.head.repo.full_name // "") | ascii_downcase)
+                  == ($repository | ascii_downcase)
+              ) | .merge_commit_sha
+            ')
+
+          if [[ ! "$SHA" =~ ^[a-f0-9]{40}$ ]]; then
+            echo "Invalid release commit."
+            exit 1
+          fi
+
+          echo "Release PR: $PR_NUMBER"
+          echo "Release commit: $SHA"
+
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+
+  behavior:
+    name: Validate behavior
+    needs: resolve
+    runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          ref: ${{ needs.resolve.outputs.sha }}
+
       - uses: pnpm/action-setup@v6
+
       - uses: actions/setup-node@v6
         with:
           node-version: "22"
           cache: pnpm
+
       - run: pnpm install --frozen-lockfile
+
       - run: pnpm test:behavior
 
   package:
-    if: >-
-      github.event.pull_request.merged == true &&
-      github.event.pull_request.head.ref == 'changeset-release/main' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+    name: Validate package
+    needs: resolve
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          ref: ${{ needs.resolve.outputs.sha }}
+
       - uses: pnpm/action-setup@v6
+
       - uses: actions/setup-node@v6
         with:
           node-version: "22"
           cache: pnpm
+
       - run: pnpm install --frozen-lockfile
+
       - run: pnpm verify:package --pack-destination "$RUNNER_TEMP/verified-pack"
+
       - uses: actions/upload-artifact@v6
         with:
           name: verified-pack
@@ -57,29 +130,55 @@ jobs:
           overwrite: true
 
   publish:
-    needs: [behavior, package]
+    name: Publish verified package
+
+    needs:
+      - resolve
+      - behavior
+      - package
+
     runs-on: ubuntu-latest
+
     permissions:
       contents: write
       packages: write
+      pull-requests: read
+
     steps:
-      - uses: actions/checkout@v6
+      - name: Checkout release source
+        uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          ref: ${{ needs.resolve.outputs.sha }}
+          path: release-source
           persist-credentials: false
+
+      - name: Checkout release tools
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: release-tools
+          persist-credentials: false
+
       - uses: actions/setup-node@v6
         with:
           node-version: "22"
           registry-url: https://npm.pkg.github.com
           scope: "@starbiel"
           package-manager-cache: false
+
       - uses: actions/download-artifact@v7
         with:
           name: verified-pack
           path: ${{ runner.temp }}/verified-pack
-      - name: Publicar o tarball verificado
-        run: node scripts/publish-release.mjs "$RUNNER_TEMP"/verified-pack/*.tgz
+
+      - name: Publish verified tarball
+        working-directory: release-source
+
+        run: |
+          node ../release-tools/scripts/publish-release.mjs \
+            "$RUNNER_TEMP"/verified-pack/*.tgz
+
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          RELEASE_SHA: ${{ needs.resolve.outputs.sha }}

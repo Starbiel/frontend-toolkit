@@ -15,8 +15,9 @@
     "README.md"
   ],
   "scripts": {
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
     "prepare:templates": "node scripts/prepare-templates.mjs",
-    "build": "tsc && pnpm prepare:templates",
+    "build": "pnpm clean && tsc && pnpm prepare:templates",
     "dev": "pnpm prepare:templates && tsx src/cli.ts",
     "start": "node dist/cli.js",
     "test": "pnpm build && node --test",

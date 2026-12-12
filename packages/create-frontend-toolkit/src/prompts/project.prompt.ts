@@ -3,6 +3,7 @@ import * as p from "@clack/prompts";
 import type { ProjectOptions, ProjectTemplate } from "../types/project.js";
 
 import { validateProjectName } from "../utils/validation.js";
+import { listTemplates } from "../templates/registry.js";
 
 export async function projectPrompt(): Promise<ProjectOptions | undefined> {
   const name = await p.text({
@@ -15,13 +16,11 @@ export async function projectPrompt(): Promise<ProjectOptions | undefined> {
 
   const template = await p.select<ProjectTemplate>({
     message: "Select a project template",
-    options: [
-      {
-        value: "react-ts",
-        label: "React + TypeScript",
-        hint: "Vite",
-      },
-    ],
+    options: listTemplates().map((template) => ({
+      value: template.id,
+      label: template.label,
+      hint: template.description,
+    })),
   });
 
   if (p.isCancel(template)) return undefined;

@@ -1,6 +1,9 @@
 import { parseArgs } from "node:util";
 
 import type { ProjectOptions } from "../types/project.js";
+
+import { DEFAULT_TEMPLATE, isProjectTemplate } from "../templates/registry.js";
+
 import { validateProjectName } from "./validation.js";
 
 export type ParsedArguments =
@@ -25,7 +28,7 @@ export function parseArguments(args: string[]): ParsedArguments {
       template: {
         type: "string",
         short: "t",
-        default: "react-ts",
+        default: DEFAULT_TEMPLATE,
       },
 
       example: {
@@ -79,7 +82,7 @@ export function parseArguments(args: string[]): ParsedArguments {
     throw new Error(validationError);
   }
 
-  if (values.template !== "react-ts") {
+  if (!isProjectTemplate(values.template)) {
     throw new Error(`Unknown template: ${values.template}`);
   }
 

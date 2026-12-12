@@ -15,9 +15,11 @@
     "README.md"
   ],
   "scripts": {
-    "build": "tsc",
-    "dev": "tsx src/cli.ts",
-    "start": "node dist/cli.js"
+    "prepare:templates": "node scripts/prepare-templates.mjs",
+    "build": "tsc && pnpm prepare:templates",
+    "dev": "pnpm prepare:templates && tsx src/cli.ts",
+    "start": "node dist/cli.js",
+    "prepack": "pnpm build"
   },
   "publishConfig": {
     "registry": "https://npm.pkg.github.com",

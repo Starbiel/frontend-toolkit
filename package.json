@@ -2,7 +2,9 @@
   "name": "frontend-toolkit",
   "private": true,
   "packageManager": "pnpm@10.18.3",
-  "engines": { "node": "^22.12.0 || >=24" },
+  "engines": {
+    "node": "^22.12.0 || >=24"
+  },
   "scripts": {
     "build:core": "pnpm --filter @starbiel/frontend-core build",
     "test:behavior": "pnpm build:core && pnpm --filter @starbiel/frontend-core test && pnpm --dir templates/react-ts test && pnpm --dir apps/playground test && node --test scripts/release.test.mjs",

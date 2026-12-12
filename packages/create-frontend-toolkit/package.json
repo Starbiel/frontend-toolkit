@@ -19,6 +19,8 @@
     "build": "tsc && pnpm prepare:templates",
     "dev": "pnpm prepare:templates && tsx src/cli.ts",
     "start": "node dist/cli.js",
+    "test": "pnpm build && node --test",
+    "test:coverage": "pnpm build && node --experimental-test-coverage --test",
     "prepack": "pnpm build"
   },
   "publishConfig": {

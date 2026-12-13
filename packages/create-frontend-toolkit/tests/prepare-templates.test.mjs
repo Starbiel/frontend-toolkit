@@ -45,6 +45,10 @@ async function createFixture(t) {
     new URL("../scripts/prepare-templates.mjs", import.meta.url),
     script,
   );
+  await copyFile(
+    new URL("../scripts/template-files.mjs", import.meta.url),
+    join(scripts, "template-files.mjs"),
+  );
 
   const init = execute("git", ["init", "-q"], root);
 

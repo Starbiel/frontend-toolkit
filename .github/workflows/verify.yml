@@ -10,14 +10,22 @@ permissions:
 
 jobs:
   verify:
-    name: ${{ matrix.check }}
-    runs-on: ubuntu-latest
+    name: ${{ matrix.check }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        check: [test:behavior, verify:package]
+        include:
+          - { os: ubuntu-latest, check: test:workspace }
+          - { os: ubuntu-latest, check: test:cli }
+          - { os: windows-latest, check: test:cli }
+          - { os: ubuntu-latest, check: test:release }
+          - { os: ubuntu-latest, check: verify:package }
+          - { os: ubuntu-latest, check: verify:cli-package }
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v6
         with:
@@ -25,3 +33,20 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm "${{ matrix.check }}"
+
+  release-intent:
+    name: Check release intent
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check:release-intent

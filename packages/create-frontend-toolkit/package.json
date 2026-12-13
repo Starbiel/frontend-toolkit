@@ -1,7 +1,11 @@
 {
   "name": "@starbiel/create-frontend-toolkit",
   "version": "0.0.0",
-  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Starbiel/frontend-toolkit.git",
+    "directory": "packages/create-frontend-toolkit"
+  },
   "description": "CLI para criação de projetos Frontend Toolkit",
   "type": "module",
   "bin": {
@@ -12,7 +16,8 @@
   },
   "files": [
     "dist",
-    "README.md"
+    "README.md",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",

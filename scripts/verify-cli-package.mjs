@@ -48,6 +48,7 @@ const expectedFiles = [
   "dist/utils/parse-args.js",
   "dist/utils/run-command.js",
   "dist/utils/validation.js",
+  "CHANGELOG.md",
 ];
 
 async function readJson(path) {

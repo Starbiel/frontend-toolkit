@@ -7,10 +7,14 @@
   },
   "scripts": {
     "build:core": "pnpm --filter @starbiel/frontend-core build",
-    "test:behavior": "pnpm build:core && pnpm --filter @starbiel/frontend-core test && pnpm --dir templates/react-ts test && pnpm --dir apps/playground test && node --test scripts/release.test.mjs",
+    "test:behavior": "pnpm test:workspace && pnpm test:cli && pnpm test:release",
+    "test:workspace": "pnpm build:core && pnpm --filter @starbiel/frontend-core test && pnpm --dir templates/react-ts test && pnpm --dir apps/playground test",
+    "test:cli": "pnpm --filter @starbiel/create-frontend-toolkit test",
+    "test:release": "node --test scripts/release.test.mjs",
     "dev:playground": "pnpm --dir apps/playground dev",
     "verify:package": "node scripts/verify-package.mjs",
     "verify:cli-package": "node scripts/verify-cli-package.mjs",
+    "check:release-intent": "node scripts/check-release-intent.mjs",
     "version:packages": "node scripts/version-packages.mjs"
   },
   "devDependencies": {

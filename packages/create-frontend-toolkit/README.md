@@ -8,22 +8,8 @@ using the Starbiel Frontend Toolkit.
 - Node.js 22.12+ in the 22.x series, or Node.js 24+
 - PNPM
 - Git (optional)
-- Access to Starbiel's private GitHub Packages registry
 
-## Registry configuration
-
-Configure your user-level `.npmrc`:
-
-```ini
-@starbiel:registry=https://npm.pkg.github.com
-//npm.pkg.github.com/:_authToken=${GITHUB_PACKAGES_TOKEN}
-```
-
-Provide `GITHUB_PACKAGES_TOKEN` through your environment
-using a classic GitHub personal access token with
-`read:packages` permission.
-
-Never commit authentication tokens to a repository.
+The CLI and its generated project dependencies are available through the public npm registry. Install them with your default registry settings.
 
 ## Usage
 
@@ -104,3 +90,7 @@ setup manually.
 
 Automatic dependency installation inside an existing
 parent PNPM workspace is not supported.
+
+## License
+
+The CLI and its bundled template are distributed under the MIT License. Generated projects include the template's `LICENSE` file.

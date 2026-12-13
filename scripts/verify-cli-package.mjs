@@ -20,6 +20,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { runPnpm } from "./run-pnpm.mjs";
+import { assertPublicPackage, distributionLicense } from "./release-policy.mjs";
 
 const workspace = fileURLToPath(new URL("../", import.meta.url));
 
@@ -33,6 +34,7 @@ const templateAsset = "dist/assets/templates/react-ts.json";
 
 const expectedFiles = [
   "package.json",
+  "LICENSE",
   "README.md",
   "dist/cli.js",
   templateAsset,
@@ -123,9 +125,8 @@ async function inspectTarball(tarball, source) {
     assert.doesNotMatch(dependency, /^(workspace:|file:|link:)/);
   }
 
-  assert.equal(manifest.publishConfig.registry, "https://npm.pkg.github.com");
-
-  assert.equal(manifest.publishConfig.access, "restricted");
+  assertPublicPackage(manifest);
+  assert.deepEqual(readTarEntry(tarball, "LICENSE"), await readFile(join(packageDirectory, "LICENSE")));
 
   for (const script of ["preinstall", "install", "postinstall"]) {
     assert.equal(
@@ -166,7 +167,7 @@ async function inspectTarball(tarball, source) {
   for (const required of [
     "package.json",
     "index.html",
-    ".npmrc",
+    "LICENSE",
     ".gitignore",
     ".env.example",
     "src/core/routes/HomePage.tsx",
@@ -175,6 +176,10 @@ async function inspectTarball(tarball, source) {
   ]) {
     assert.ok(paths.includes(required), `Missing template file: ${required}`);
   }
+
+  const bundledLicense = template.files.find((file) => file.path === "LICENSE");
+  assert.deepEqual(Buffer.from(bundledLicense.content, "base64"),
+    await readFile(join(workspace, "templates/react-ts/LICENSE")));
 
   for (const file of template.files) {
     const segments = file.path.split("/");
@@ -189,7 +194,7 @@ async function inspectTarball(tarball, source) {
 
     assert.ok(
       !segments.some((segment) =>
-        ["node_modules", "dist", ".git", "coverage", ".pnpm-store"].includes(
+        ["node_modules", "dist", ".git", "coverage", ".pnpm-store", ".npmrc"].includes(
           segment.toLowerCase(),
         ),
       ),
@@ -210,17 +215,6 @@ async function inspectTarball(tarball, source) {
 
     assert.equal(content.toString("base64"), file.content);
 
-    if (fileName.toLowerCase() === ".npmrc") {
-      const lines = content
-        .toString("utf8")
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter(Boolean);
-
-      assert.deepEqual(lines, [
-        "@starbiel:registry=https://npm.pkg.github.com",
-      ]);
-    }
   }
 
   console.log("PASS: package contents");
@@ -266,6 +260,8 @@ async function verifyGeneratedProject(
   const packageJson = await readJson(join(directory, "package.json"));
 
   assert.equal(packageJson.name, name);
+  assert.equal(packageJson.license, distributionLicense);
+  await assertMissing(join(directory, ".npmrc"));
 
   const originalPackage = JSON.parse(
     Buffer.from(

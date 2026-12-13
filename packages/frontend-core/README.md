@@ -2,6 +2,8 @@
 
 Componentes e contextos reutilizáveis para React 19, distribuídos em ESM com tipos TypeScript. O pacote requer `react` e `react-dom` 19 e Zod 4 como dependências pares. O template já instala os três.
 
+O pacote está disponível no npm público e usa a licença MIT. A instalação funciona com o registry padrão e sem autenticação.
+
 ```sh
 pnpm add @starbiel/frontend-core zod@^4
 ```

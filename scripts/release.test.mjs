@@ -19,7 +19,7 @@ const digest = integrity("verified");
 const differentDigest = integrity("different");
 const pathFor = (pkg) => `${pkg.directory}/package.json`;
 const manifest = (pkg, version) => ({
-  version, name: pkg.name, publishConfig: { registry, access: "restricted" },
+  version, name: pkg.name, license: "MIT", publishConfig: { registry, access: "public" },
 });
 const pin = (version) => ({ dependencies: { [core.name]: version, react: "^19.0.0" } });
 
@@ -31,13 +31,11 @@ function pullRequest(mergeSha = sha) {
   };
 }
 
-function versionCommit({ coreVersion = "0.1.0", cliVersion = "0.1.0", historical = false } = {}) {
+function versionCommit({ coreVersion = "0.1.0", cliVersion = "0.1.0" } = {}) {
   const before = new Map([[pathFor(core), manifest(core, "0.1.0")], [templateManifest, pin("0.1.0")]]);
   const after = new Map([[pathFor(core), manifest(core, coreVersion)], [templateManifest, pin(coreVersion)]]);
-  if (!historical) {
-    before.set(pathFor(cli), manifest(cli, "0.0.0"));
-    after.set(pathFor(cli), manifest(cli, cliVersion));
-  }
+  before.set(pathFor(cli), manifest(cli, "0.0.0"));
+  after.set(pathFor(cli), manifest(cli, cliVersion));
   const changes = [{ status: "D", path: ".changeset/first-release.md" }];
   for (const pkg of [core, cli]) {
     if (before.get(pathFor(pkg))?.version !== after.get(pathFor(pkg))?.version) {
@@ -51,7 +49,7 @@ function versionCommit({ coreVersion = "0.1.0", cliVersion = "0.1.0", historical
     before: (path) => before.get(path),
     after: (path) => after.get(path),
     changes,
-    author: historical ? "maintainer" : releaseBot,
+    author: releaseBot,
   };
 }
 
@@ -76,17 +74,28 @@ test("accepts only merged release PRs from the repository's release branch into 
   assert.equal(policy.isReleaseMerge(event, otherSha), false);
 });
 
-test("selects a CLI-only release, a joint release, and a historical Core-only release", () => {
+test("selects exactly the changed versions and keeps package tags independent", () => {
   for (const [setup, names, tags] of [
     [{}, [cli.name], ["create-frontend-toolkit-v0.1.0"]],
     [{ coreVersion: "0.2.0", cliVersion: "0.2.0" }, [core.name, cli.name],
       ["v0.2.0", "create-frontend-toolkit-v0.2.0"]],
-    [{ coreVersion: "0.2.0", historical: true }, [core.name], ["v0.2.0"]],
   ]) {
     const releases = policy.validateVersionCommit(versionCommit(setup));
     assert.deepEqual(releases.map(({ name }) => name), names);
     assert.deepEqual(releases.map(({ tag }) => tag), tags);
   }
+  const { before, after } = versionCommit({ coreVersion: "0.2.0", cliVersion: "0.0.0" });
+  assert.deepEqual(policy.selectReleasePackages(before, after).map(({ tag }) => tag), ["v0.2.0"]);
+});
+
+test("refuses to reuse a GitHub Packages release for public npm publication", () => {
+  const details = versionCommit({ coreVersion: "0.1.1" });
+  assert.throws(() => policy.validateVersionCommit({
+    ...details,
+    after: (path) => path === pathFor(core)
+      ? { ...details.after(path), publishConfig: { registry: "https://npm.pkg.github.com", access: "restricted" } }
+      : details.after(path),
+  }), /targets a different registry/);
 });
 
 test("rejects invalid versions, regressions, and changes outside a generated release", () => {
@@ -133,7 +142,7 @@ test("requires a changeset for distributed template edits, including distributed
   assert.deepEqual(requiredReleaseNames([
     "scripts/release.test.mjs", ".github/workflows/verify.yml",
     "packages/create-frontend-toolkit/tests/templates.test.mjs",
-    "templates/react-ts/.env.local", "templates/react-ts/coverage/report.js",
+    "templates/react-ts/.env.local", "templates/react-ts/.npmrc", "templates/react-ts/coverage/report.js",
     "templates/unregistered/package.json",
   ].map((path) => ({ status: "M", path }))), []);
 });
@@ -154,7 +163,7 @@ test("checks both sides of template renames across the distribution boundary", a
   assert.deepEqual(requiredReleaseNames(changesBetween("HEAD", "HEAD^", root)), [cli.name]);
 });
 
-test("manual dispatch resolves the historical merge commit and rejects a commit outside main", async (t) => {
+test("manual dispatch resolves an older npm merge commit and rejects a commit outside main", async (t) => {
   const root = await temp(t);
   git(["init", "-q", "-b", "main"], root);
   const commit = (message) => {
@@ -162,19 +171,23 @@ test("manual dispatch resolves the historical merge commit and rejects a commit 
     git(["-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", message], root);
     return git(["rev-parse", "HEAD"], root).trim();
   };
+  await mkdir(join(root, cli.directory), { recursive: true });
   await mkdir(join(root, core.directory), { recursive: true });
   await mkdir(join(root, "templates/react-ts"), { recursive: true });
   await mkdir(join(root, ".changeset"));
   const changeset = join(root, ".changeset/core.md");
-  await writeFile(changeset, '---\n"@starbiel/frontend-core": minor\n---\n\nCore\n');
-  await writeFile(join(root, pathFor(core)), JSON.stringify(manifest(core, "0.0.0")));
-  await writeFile(join(root, templateManifest), JSON.stringify(pin("0.0.0")));
+  await writeFile(changeset, '---\n"@starbiel/frontend-core": patch\n"@starbiel/create-frontend-toolkit": minor\n---\n\nPublic release\n');
+  await writeFile(join(root, pathFor(core)), JSON.stringify(manifest(core, "0.1.0")));
+  await writeFile(join(root, pathFor(cli)), JSON.stringify(manifest(cli, "0.0.0")));
+  await writeFile(join(root, templateManifest), JSON.stringify(pin("0.1.0")));
   await writeFile(join(root, "pnpm-lock.yaml"), "before");
   const base = commit("Base");
   await rm(changeset);
-  await writeFile(join(root, pathFor(core)), JSON.stringify(manifest(core, "0.1.0"), null, 4));
-  await writeFile(join(root, core.directory, "CHANGELOG.md"), "# Core\n\n## 0.1.0\n\n- Core\n");
-  await writeFile(join(root, templateManifest), JSON.stringify(pin("0.1.0")));
+  await writeFile(join(root, pathFor(core)), JSON.stringify(manifest(core, "0.1.1"), null, 4));
+  await writeFile(join(root, core.directory, "CHANGELOG.md"), "# Core\n\n## 0.1.1\n\n- Core\n");
+  await writeFile(join(root, pathFor(cli)), JSON.stringify(manifest(cli, "0.1.0"), null, 4));
+  await writeFile(join(root, cli.directory, "CHANGELOG.md"), "# CLI\n\n## 0.1.0\n\n- CLI\n");
+  await writeFile(join(root, templateManifest), JSON.stringify(pin("0.1.1")));
   await writeFile(join(root, "pnpm-lock.yaml"), "after");
   const releaseSha = commit("Version Core");
   await writeFile(join(root, "README.md"), "Other changes");
@@ -189,11 +202,11 @@ test("manual dispatch resolves the historical merge commit and rejects a commit 
   };
   const api = async (path) => {
     assert.equal(path, "pulls/1");
-    return { ...pullRequest(releaseSha), user: { login: "maintainer" } };
+    return pullRequest(releaseSha);
   };
   const release = await resolveReleaseContext(env, api, root);
   assert.equal(release.sha, releaseSha);
-  assert.deepEqual(release.packages.map(({ tag }) => tag), ["v0.1.0"]);
+  assert.deepEqual(release.packages.map(({ tag }) => tag), ["v0.1.1", "create-frontend-toolkit-v0.1.0"]);
   await assert.rejects(resolveReleaseContext({ ...env, GITHUB_REF: "refs/heads/topic" }, api, root), /from main/);
   git(["update-ref", "refs/remotes/origin/main", base], root);
   await assert.rejects(resolveReleaseContext(env, api, root), /merge-base/);
@@ -210,7 +223,7 @@ test("extracts notes from the package changelog and checks existing package inte
 
 test("rejects missing, duplicated, unexpected, and modified release artifacts", async (t) => {
   const root = await temp(t);
-  const [target] = policy.validateVersionCommit(versionCommit({ historical: true, coreVersion: "0.2.0" }));
+  const [target] = policy.validateVersionCommit(versionCommit({ coreVersion: "0.2.0" }));
   const artifacts = join(root, "artifacts");
   const staging = join(root, "staging");
   const location = join(artifacts, `verified-${target.id}`);
@@ -221,6 +234,7 @@ test("rejects missing, duplicated, unexpected, and modified release artifacts", 
     ...manifest(core, "0.2.0"),
     repository: { url: "git+https://github.com/Starbiel/frontend-toolkit.git", directory: core.directory },
   }));
+  await copyFile(new URL("../packages/frontend-core/LICENSE", import.meta.url), join(staging, "package", "LICENSE"));
   await assert.rejects(loadArtifacts(artifacts, [target], sha, "0.2.0"), /Missing, duplicate, or unexpected/);
   execFileSync("tar", ["-czf", tarball, "-C", staging, "package"]);
   await sealArtifact(location, target, sha);
@@ -250,6 +264,7 @@ function publication() {
   const releases = new Map();
   const actions = [];
   const failures = new Set();
+  const hidden = new Set();
   const api = async (path, { body } = {}) => {
     if (path === "git/refs") tags.set(body.ref.slice("refs/tags/".length), body.sha);
     if (path === "releases") releases.set(body.tag_name, body);
@@ -262,7 +277,7 @@ function publication() {
   const document = (name) => ({ name, "dist-tags": { latest: latest.get(name) } });
   const lookup = (_, name, version) => published.get(`${name}@${version}`);
   const packages = {
-    metadata: async (name) => document(name),
+    metadata: async (name) => hidden.has(name) ? undefined : document(name),
     lookup,
     async verifyDownload(dist, spec) {
       actions.push(`verify ${spec}`);
@@ -287,7 +302,7 @@ function publication() {
     },
   };
   const run = (targets = artifacts) => publishPackages({ artifacts: targets, sha, coreVersion: "0.2.0", api, packages });
-  return { artifacts, published, latest, tags, releases, actions, failures, run };
+  return { artifacts, published, latest, tags, releases, actions, failures, hidden, run };
 }
 
 test("publishes Core first and verifies its registry download before writing the CLI", async () => {
@@ -316,6 +331,13 @@ test("stops before CLI publication if the referenced Core is unavailable or corr
   assert.deepEqual(run.actions.filter((entry) => entry.startsWith("publish")), [
     `publish ${cli.name} release-0.1.0`,
   ]);
+});
+
+test("requires an authorized first publication before the workflow can write any package", async () => {
+  const run = publication();
+  run.hidden.add(cli.name);
+  await assert.rejects(run.run(), /No public npm metadata.*first publication/);
+  assert.deepEqual(run.actions, []);
 });
 
 test("preflights tag and integrity conflicts across all packages before writing anything", async () => {
@@ -362,20 +384,45 @@ test("reconciles registry state when publication finished before the release was
 });
 
 test("distinguishes HTTP status, transport failure, and missing versions in readable metadata", async () => {
-  for (const [status, reason] of [[401, /authentication/], [403, /access denied/], [404, /missing or access denied/], [502, /request failed/]]) {
-    const packages = packageRegistry("test", { fetcher: async () => new Response(null, { status }) });
+  for (const [status, reason] of [[401, /authentication/], [403, /access denied/], [502, /request failed/]]) {
+    const packages = packageRegistry({ fetcher: async () => new Response(null, { status }) });
     await assert.rejects(packages.metadata(core.name), reason);
-    if (status === 404) {
-      assert.equal(await packages.metadata(cli.name, { allowUnreadable: true }), undefined);
-    } else {
-      await assert.rejects(packages.metadata(cli.name, { allowUnreadable: true }), reason);
-    }
   }
-  const disconnected = packageRegistry("test", { fetcher: async () => { throw new Error("offline"); } });
+  const absent = packageRegistry({ fetcher: async () => new Response(null, { status: 404 }) });
+  assert.equal(await absent.metadata(cli.name), undefined);
+  const disconnected = packageRegistry({ fetcher: async () => { throw new Error("offline"); } });
   await assert.rejects(disconnected.metadata(core.name), /communication failed/);
   const document = { name: core.name, versions: {}, "dist-tags": {} };
-  const packages = packageRegistry("test", { fetcher: async () => Response.json(document) });
+  const packages = packageRegistry({ fetcher: async () => Response.json(document) });
   assert.equal(packages.lookup(await packages.metadata(core.name), core.name, "0.1.0"), undefined);
   await assert.rejects(packages.verifyDownload({ tarball: "https://example.invalid/tgz" }, core.name),
     /Unexpected tarball registry/);
+});
+
+test("reads and downloads anonymously and delegates write operations to npm", async () => {
+  const spec = `${core.name}@0.1.1`;
+  const tarball = `${registry}/@starbiel/frontend-core/-/frontend-core-0.1.1.tgz`;
+  const commands = [];
+  const packages = packageRegistry({
+    fetcher: async (url, { headers, redirect }) => {
+      assert.equal(new Headers(headers).get("Authorization"), null);
+      assert.equal(redirect, "error");
+      if (String(url) === tarball) return new Response("verified");
+      assert.equal(String(url), `${registry}/@starbiel%2ffrontend-core`);
+      return Response.json({
+        name: core.name, "dist-tags": { latest: "0.1.1" },
+        versions: { "0.1.1": { name: core.name, version: "0.1.1", dist: { integrity: digest, tarball } } },
+      });
+    },
+    npm: (args) => commands.push(args),
+  });
+  const dist = await packages.waitForVersion(core.name, "0.1.1");
+  await packages.verifyDownload(dist, spec);
+  assert.equal(await packages.waitForLatest(core.name, "0.1.1"), "0.1.1");
+  packages.publish("verified.tgz", "release-0.1.1");
+  packages.setLatest(spec);
+  assert.deepEqual(commands, [
+    ["publish", "verified.tgz", "--access", "public", "--tag", "release-0.1.1", "--ignore-scripts"],
+    ["dist-tag", "add", spec, "latest"],
+  ]);
 });

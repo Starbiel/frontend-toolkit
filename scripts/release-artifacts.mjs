@@ -3,17 +3,17 @@ import { execFileSync } from "node:child_process";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { cli, core, registry, sha512 } from "./release-policy.mjs";
+import { assertPublicPackage, cli, core, distributionLicense, sha512 } from "./release-policy.mjs";
 import { integrity } from "./release-services.mjs";
 
 const tarballName = (target) => `starbiel-${target.id}-${target.version}.tgz`;
 const proofName = (target) => `${tarballName(target)}.sha512`;
 
 function entry(tarball, path) {
-  return JSON.parse(execFileSync("tar", ["-xOf", tarball, `package/${path}`], {
+  return execFileSync("tar", ["-xOf", tarball, `package/${path}`], {
     encoding: "utf8",
     maxBuffer: 16 * 1024 * 1024,
-  }));
+  });
 }
 
 async function checkExactFiles(directory, expected) {
@@ -49,20 +49,26 @@ export async function loadArtifacts(directory, targets, sha, coreVersion) {
     assert.match(digest, sha512);
     assert.equal(integrity(await readFile(tarball)), digest, "Verified artifact integrity mismatch.");
 
-    const manifest = entry(tarball, "package.json");
+    const manifest = JSON.parse(entry(tarball, "package.json"));
     assert.equal(manifest.name, target.name);
     assert.equal(manifest.version, target.version);
     assert.notEqual(manifest.version, "0.0.0", "Development versions cannot be published.");
-    assert.notEqual(manifest.private, true);
-    assert.deepEqual(manifest.publishConfig, { registry, access: "restricted" });
+    assertPublicPackage(manifest);
+    assert.match(entry(tarball, "LICENSE"), /^MIT License\r?\n/);
     assert.equal(manifest.repository?.url, "git+https://github.com/Starbiel/frontend-toolkit.git");
     assert.equal(manifest.repository?.directory, target.directory);
 
     if (target.id === cli.id) {
-      const template = entry(tarball, "dist/assets/templates/react-ts.json");
+      const template = JSON.parse(entry(tarball, "dist/assets/templates/react-ts.json"));
+      assert(!template.files.some(({ path }) => path.toLowerCase().split("/").includes(".npmrc")),
+        "Unexpected npm configuration in the bundled template.");
+      const licenses = template.files.filter(({ path }) => path === "LICENSE");
+      assert.equal(licenses.length, 1, "Expected one license in the bundled template.");
+      assert.match(Buffer.from(licenses[0].content, "base64").toString("utf8"), /^MIT License\r?\n/);
       const files = template.files.filter((file) => file.path === "package.json");
       assert.equal(files.length, 1, "Expected one manifest in the bundled template.");
       const bundled = JSON.parse(Buffer.from(files[0].content, "base64").toString("utf8"));
+      assert.equal(bundled.license, distributionLicense);
       assert.equal(bundled.dependencies?.[core.name], coreVersion,
         "The bundled template pins the wrong frontend-core version.");
     }

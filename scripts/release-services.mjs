@@ -49,18 +49,16 @@ export function githubApi(token, fetcher = fetch) {
   };
 }
 
-export function packageRegistry(token, { fetcher = fetch, npm = runNpm, wait = delay } = {}) {
-  assert(token, "Missing GitHub Packages token.");
+export function packageRegistry({ fetcher = fetch, npm = runNpm, wait = delay } = {}) {
   const headers = {
     Accept: "application/json",
-    Authorization: `Bearer ${token}`,
     "Cache-Control": "no-cache",
   };
 
-  async function metadata(name, { allowUnreadable = false } = {}) {
+  async function metadata(name) {
     const escapedName = name.replace("/", "%2f");
     const response = await request(`${registry}/${escapedName}`, { headers }, name, fetcher);
-    if (response.status === 404 && allowUnreadable) return undefined;
+    if (response.status === 404) return undefined;
     if (!response.ok) throw httpError(name, response.status);
     const result = await response.json();
     assert.equal(result.name, name, "Unexpected registry package.");
@@ -93,17 +91,17 @@ export function packageRegistry(token, { fetcher = fetch, npm = runNpm, wait = d
   async function waitForVersion(name, version) {
     for (const interval of retryIntervals) {
       if (interval) await wait(interval);
-      const document = await metadata(name, { allowUnreadable: true });
+      const document = await metadata(name);
       const dist = lookup(document, name, version);
       if (dist) return dist;
     }
-    throw new Error(`Unable to confirm ${name}@${version} in the registry. Check package access and publication status.`);
+    throw new Error(`Unable to confirm ${name}@${version} in the public npm registry.`);
   }
 
   async function waitForLatest(name, version) {
     for (const interval of retryIntervals) {
       if (interval) await wait(interval);
-      const latest = (await metadata(name))["dist-tags"].latest;
+      const latest = (await metadata(name))?.["dist-tags"].latest;
       if (latest !== undefined && compareVersions(latest, version) >= 0) return latest;
     }
     throw new Error(`Could not confirm latest for ${name}@${version}.`);
@@ -116,7 +114,7 @@ export function packageRegistry(token, { fetcher = fetch, npm = runNpm, wait = d
     waitForVersion,
     waitForLatest,
     publish(tarball, tag) {
-      npm(["publish", tarball, "--access", "restricted", "--tag", tag, "--ignore-scripts"]);
+      npm(["publish", tarball, "--access", "public", "--tag", tag, "--ignore-scripts"]);
     },
     setLatest(spec) {
       npm(["dist-tag", "add", spec, "latest"]);

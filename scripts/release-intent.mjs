@@ -7,7 +7,7 @@ export function requiredReleaseNames(changes) {
     for (const pkg of [cli, core]) {
       const relative = path.slice(pkg.directory.length + 1);
       if (path.startsWith(`${pkg.directory}/`) &&
-        (relative.startsWith("src/") || ["README.md", "package.json"].includes(relative))) {
+        (relative.startsWith("src/") || ["LICENSE", "README.md", "package.json"].includes(relative))) {
         names.add(pkg.name);
       }
     }

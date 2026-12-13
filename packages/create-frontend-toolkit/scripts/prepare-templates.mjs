@@ -10,22 +10,6 @@ const outputDirectory = fileURLToPath(
   new URL("../dist/assets/templates/", import.meta.url),
 );
 
-function validateNpmrc(content) {
-  const lines = content
-    .toString("utf8")
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-
-  const allowedLine = "@starbiel:registry=https://npm.pkg.github.com";
-
-  if (lines.length !== 1 || lines[0] !== allowedLine) {
-    throw new Error(
-      "Unsafe .npmrc: only the approved registry configuration is allowed.",
-    );
-  }
-}
-
 function getTrackedFiles(templateDirectory) {
   const output = execFileSync("git", ["ls-files", "--stage", "-z", "--", "."], {
     cwd: templateDirectory,
@@ -100,10 +84,6 @@ function prepareTemplate(templateId) {
     const absolutePath = resolveRegularFile(templateDirectory, relativePath);
 
     const content = readFileSync(absolutePath);
-
-    if (relativePath.split("/").at(-1) === ".npmrc") {
-      validateNpmrc(content);
-    }
 
     files.push({
       path: relativePath,

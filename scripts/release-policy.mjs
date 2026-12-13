@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 
 export const repository = "Starbiel/frontend-toolkit";
-export const registry = "https://npm.pkg.github.com";
+export const registry = "https://registry.npmjs.org";
+export const distributionLicense = "MIT";
 export const releaseBranch = "changeset-release/main";
 export const releaseBot = "github-actions[bot]";
 export const core = {
@@ -48,6 +49,14 @@ export function isReleaseMerge(event, sha) {
     pull.merged === true && /^[a-f0-9]{40}$/.test(sha) && pull.merge_commit_sha === sha;
 }
 
+export function assertPublicPackage(manifest) {
+  assert.notEqual(manifest.private, true, `Package is private in its manifest: ${manifest.name}`);
+  assert.equal(manifest.publishConfig?.registry, registry,
+    `Release of ${manifest.name} targets a different registry. Prepare a new Changesets release for npm.`);
+  assert.deepEqual(manifest.publishConfig, { registry, access: "public" });
+  assert.equal(manifest.license, distributionLicense);
+}
+
 export function selectReleasePackages(before, after) {
   const targets = [];
   for (const pkg of packages) {
@@ -60,12 +69,9 @@ export function selectReleasePackages(before, after) {
     const change = compareVersions(current.version, previous.version);
     assert(change >= 0, `Version regressed: ${pkg.name}`);
     if (change === 0) continue;
-    assert.notEqual(current.private, true, `Package is private in its manifest: ${pkg.name}`);
-    assert.equal(current.publishConfig?.registry, registry);
-    assert.equal(current.publishConfig?.access, "restricted");
+    assertPublicPackage(current);
     targets.push({
       ...pkg,
-      previousVersion: previous.version,
       version: current.version,
       tag: `${pkg.tagPrefix}${current.version}`,
     });
@@ -76,9 +82,7 @@ export function selectReleasePackages(before, after) {
 
 export function validateVersionCommit({ before, after, changes, author }) {
   const targets = selectReleasePackages(before, after);
-  const afterCli = after(`${cli.directory}/package.json`);
-  const historical = !afterCli || afterCli.private === true;
-  assert(historical || author === releaseBot, "Expected a Changesets bot release PR.");
+  assert.equal(author, releaseBot, "Expected a Changesets bot release PR.");
   const allowedPaths = new Set(["pnpm-lock.yaml", templateManifest]);
   for (const target of targets) {
     const manifestPath = `${target.directory}/package.json`;
@@ -108,7 +112,7 @@ export function validateVersionCommit({ before, after, changes, author }) {
   }
 
   if (targets.some(({ id }) => id === core.id)) {
-    assert(historical || targets.some(({ id }) => id === cli.id),
+    assert(targets.some(({ id }) => id === cli.id),
       "A frontend-core release requires a companion CLI release.");
     assert(changes.some(({ path }) => path === "pnpm-lock.yaml"),
       "A frontend-core release must update the workspace lockfile.");

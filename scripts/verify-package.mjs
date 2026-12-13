@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { assertPublicPackage } from "./release-policy.mjs";
 import { runPnpm } from "./run-pnpm.mjs";
 
 const workspace = fileURLToPath(new URL("../", import.meta.url));
@@ -31,7 +32,7 @@ async function verifyPackage() {
 
     await cp(template, consumer, {
       recursive: true,
-      filter: (path) => !skippedDirectories.has(basename(path)),
+      filter: (path) => !skippedDirectories.has(basename(path)) && basename(path).toLowerCase() !== ".npmrc",
     });
     await cp(tarball, join(consumer, tarballName));
 
@@ -68,6 +69,11 @@ export function Smoke() {
     runPnpm(["install", "--no-frozen-lockfile", "--prefer-offline", "--fetch-retries=0"], consumer);
     const installedPath = join(consumer, "node_modules", ...sourceManifest.name.split("/"), "package.json");
     const installed = await readJson(installedPath);
+    assert.equal(installed.name, sourceManifest.name);
+    assert.equal(installed.version, sourceManifest.version);
+    assertPublicPackage(installed);
+    assert.deepEqual(await readFile(join(dirname(installedPath), "LICENSE")),
+      await readFile(join(packageDir, "LICENSE")));
     assert.equal(installed.peerDependencies.zod, "^4.0.0");
     assert.notEqual(installed.peerDependenciesMeta?.zod?.optional, true, "Zod é um peer obrigatório.");
     for (const entry of ["ui", "forms", "crud"]) {

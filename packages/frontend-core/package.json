@@ -1,6 +1,7 @@
 {
   "name": "@starbiel/frontend-core",
   "version": "0.1.0",
+  "license": "MIT",
   "type": "module",
   "description": "Componentes React e contextos reutilizáveis de formulário e CRUD.",
   "repository": {
@@ -9,11 +10,12 @@
     "directory": "packages/frontend-core"
   },
   "publishConfig": {
-    "registry": "https://npm.pkg.github.com",
-    "access": "restricted"
+    "registry": "https://registry.npmjs.org",
+    "access": "public"
   },
   "files": [
     "dist",
+    "LICENSE",
     "README.md",
     "CHANGELOG.md"
   ],

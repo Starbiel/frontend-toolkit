@@ -1,6 +1,7 @@
 {
   "name": "@starbiel/create-frontend-toolkit",
   "version": "0.0.0",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Starbiel/frontend-toolkit.git",
@@ -16,6 +17,7 @@
   },
   "files": [
     "dist",
+    "LICENSE",
     "README.md",
     "CHANGELOG.md"
   ],
@@ -30,8 +32,8 @@
     "prepack": "pnpm build"
   },
   "publishConfig": {
-    "registry": "https://npm.pkg.github.com",
-    "access": "restricted"
+    "registry": "https://registry.npmjs.org",
+    "access": "public"
   },
   "devDependencies": {
     "@types/node": "22.0.0",

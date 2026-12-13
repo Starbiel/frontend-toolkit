@@ -1,4 +1,4 @@
-name: Publicar no GitHub Packages
+name: Publicar no npm
 
 on:
   workflow_dispatch:
@@ -7,6 +7,10 @@ on:
         description: "Merged release pull request number"
         required: true
         type: string
+      prepare_only:
+        description: "Verify and upload tarballs without publishing"
+        default: false
+        type: boolean
   pull_request:
     types: [closed]
     branches: [main]
@@ -128,10 +132,12 @@ jobs:
   publish:
     name: Publish verified packages
     needs: [resolve, behavior, package]
+    if: github.event_name != 'workflow_dispatch' || !inputs.prepare_only
     runs-on: ubuntu-latest
+    environment: npm
     permissions:
       contents: write
-      packages: write
+      id-token: write
     steps:
       - name: Checkout release source
         uses: actions/checkout@v6
@@ -147,17 +153,19 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
-          node-version: "22"
-          registry-url: https://npm.pkg.github.com
-          scope: "@starbiel"
+          node-version: "24"
           package-manager-cache: false
+      - name: Use npm with OIDC dist-tag support
+        run: |
+          npm install --global npm@11.21.0 --ignore-scripts --registry=https://registry.npmjs.org
+          test "$(npm --version)" = 11.21.0
       - uses: actions/download-artifact@v7
         with:
           path: ${{ runner.temp }}/verified-pack
       - name: Publish and confirm registry integrity
         working-directory: release-tools
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NPM_CONFIG_PROVENANCE: ${{ github.event.repository.visibility == 'public' && github.sha == needs.resolve.outputs.sha }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_SHA: ${{ needs.resolve.outputs.sha }}
           RELEASE_PACKAGES: ${{ needs.resolve.outputs.packages }}

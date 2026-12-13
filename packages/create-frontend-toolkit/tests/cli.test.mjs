@@ -131,7 +131,9 @@ test("generates a customized project with the example", async (t) => {
 
   assert.equal(await exists(join(directory, "node_modules")), false);
 
-  assert.equal(await exists(join(directory, ".npmrc")), true);
+  assert.equal(await exists(join(directory, ".npmrc")), false);
+  assert.equal(packageJson.license, "MIT");
+  assert.match(await readFile(join(directory, "LICENSE"), "utf8"), /^MIT License/);
 });
 
 test("generates a customized project without the example", async (t) => {

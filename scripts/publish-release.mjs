@@ -26,14 +26,13 @@ async function prepareRelease(target, sha, api, packages) {
   assert(!release || (tagExists && release.tag_name === target.tag),
     `Existing release has no matching tag: ${target.tag}`);
 
-  // A 404 can hide an existing private package. Only the very first release may
-  // attempt an immutable, non-latest publish; post-publish reads must still succeed.
-  const document = await packages.metadata(target.name, { allowUnreadable: target.previousVersion === "0.0.0" });
+  const document = await packages.metadata(target.name);
+  assert(document, `No public npm metadata for ${target.name}. Confirm the npm scope and complete the first publication with an authorized maintainer.`);
   const dist = packages.lookup(document, target.name, target.version);
   const spec = `${target.name}@${target.version}`;
   const needsPublish = shouldPublish(dist?.integrity, target.digest);
   if (dist) await packages.verifyDownload(dist, spec);
-  const latest = document?.["dist-tags"].latest;
+  const latest = document["dist-tags"].latest;
   if (latest !== undefined) compareVersions(target.version, latest);
   return { ...target, tagExists, release, spec, needsPublish };
 }
@@ -82,7 +81,9 @@ export async function publishPackages({ artifacts, sha, coreVersion, api, packag
     assert.equal(dist.integrity, target.digest, `Registry integrity mismatch: ${target.spec}`);
     await packages.verifyDownload(dist, target.spec);
 
-    let latest = (await packages.metadata(target.name))["dist-tags"].latest;
+    const document = await packages.metadata(target.name);
+    assert(document, `Unable to read public npm metadata for ${target.name}.`);
+    let latest = document["dist-tags"].latest;
     if (shouldPromoteLatest(target.version, latest)) {
       await packages.setLatest(target.spec);
       latest = await packages.waitForLatest(target.name, target.version);
@@ -111,7 +112,7 @@ async function publishRelease() {
   await publishPackages({
     artifacts, sha, coreVersion: manifest.version,
     api: githubApi(env.GH_TOKEN),
-    packages: packageRegistry(env.NODE_AUTH_TOKEN),
+    packages: packageRegistry(),
   });
 }
 

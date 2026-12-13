@@ -76,7 +76,7 @@ test("packages tracked files and excludes local artifacts", async (t) => {
   const files = {
     "package.json": '{"name":"fixture"}',
     ".gitignore": "node_modules/\n.env\n",
-    ".npmrc": "@starbiel:registry=https://npm.pkg.github.com\n",
+    ".npmrc": "registry=https://registry.npmjs.org\n",
     ".env.example": "VITE_API_URL=/api\n",
     ".env": "TEST_VALUE=not-a-real-secret",
     ".env.local": "TEST_VALUE=local",
@@ -114,7 +114,6 @@ test("packages tracked files and excludes local artifacts", async (t) => {
   assert.deepEqual(paths, [
     ".env.example",
     ".gitignore",
-    ".npmrc",
     "image.bin",
     "package.json",
   ]);
@@ -124,17 +123,12 @@ test("packages tracked files and excludes local artifacts", async (t) => {
   assert.deepEqual(Buffer.from(image.content, "base64"), binary);
 });
 
-test("rejects unauthorized npmrc configuration", async (t) => {
+test("omits tracked npm configuration, including credentials and nested files", async (t) => {
   const fixture = await createFixture(t);
-
-  await writeFile(
-    join(fixture.template, ".npmrc"),
-    [
-      "@starbiel:registry=https://npm.pkg.github.com",
-      "//npm.pkg.github.com/:_authToken=FAKE_TEST_TOKEN",
-      "",
-    ].join("\n"),
-  );
+  await mkdir(join(fixture.template, "src"));
+  await writeFile(join(fixture.template, "package.json"), '{"name":"fixture"}');
+  await writeFile(join(fixture.template, ".npmrc"), "//registry.npmjs.org/:_authToken=FAKE_TEST_TOKEN\n");
+  await writeFile(join(fixture.template, "src/.NPMRC"), "registry=https://example.invalid\n");
 
   const staged = execute(
     "git",
@@ -146,7 +140,7 @@ test("rejects unauthorized npmrc configuration", async (t) => {
 
   const result = execute(process.execPath, [fixture.script], fixture.root);
 
-  assert.equal(result.status, 1);
-
-  assert.match(result.stderr, /Unsafe \.npmrc/);
+  assert.equal(result.status, 0, result.stderr);
+  const bundled = JSON.parse(await readFile(fixture.output, "utf8"));
+  assert.deepEqual(bundled.files.map(({ path }) => path), ["package.json"]);
 });

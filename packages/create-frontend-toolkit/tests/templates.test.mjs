@@ -75,7 +75,7 @@ test("loads the generated template manifest", async () => {
   for (const path of [
     "package.json",
     "index.html",
-    ".npmrc",
+    "LICENSE",
     ".gitignore",
     ".env.example",
     "src/core/routes/HomePage.tsx",
@@ -84,6 +84,7 @@ test("loads the generated template manifest", async () => {
   ]) {
     assert.ok(paths.includes(path), `Missing required file: ${path}`);
   }
+  assert(!paths.some((path) => path.toLowerCase().split("/").includes(".npmrc")));
 });
 
 test("preserves the original template file bytes", async () => {

@@ -1,5 +1,11 @@
 # @starbiel/frontend-core
 
+## 0.1.1
+
+### Patch Changes
+
+- 4d8bf36: Publish the MIT-licensed frontend-core package on the public npm registry.
+
 ## 0.1.0
 
 ### Minor Changes
